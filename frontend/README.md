@@ -1,6 +1,6 @@
 # Chronos
 
-A distributed task orchestrator built from scratch — DAG scheduling, multi-worker execution, chaos engineering, and a fully event-sourced architecture with time-travel debugging.
+A distributed task orchestrator built from scratch - DAG scheduling, multi-worker execution, chaos engineering, and a fully event-sourced architecture with time-travel debugging.
 
 Built as a portfolio project to demonstrate production-grade distributed systems thinking in Python and React.
 
@@ -41,24 +41,24 @@ Built as a portfolio project to demonstrate production-grade distributed systems
 ## Key Features
 
 ### DAG Scheduler
-Jobs are submitted as graphs with explicit dependency relationships. The resolver uses topological sort with priority ordering — eligible jobs (all dependencies succeeded, not already claimed) are surfaced in descending priority order, with UUID tiebreaking for determinism. Cycle detection runs at submission time via iterative DFS, rejecting invalid graphs before any work is created.
+Jobs are submitted as graphs with explicit dependency relationships. The resolver uses topological sort with priority ordering - eligible jobs (all dependencies succeeded, not already claimed) are surfaced in descending priority order, with UUID tiebreaking for determinism. Cycle detection runs at submission time via iterative DFS, rejecting invalid graphs before any work is created.
 
 ### Distributed Workers
-Any number of worker processes can run concurrently. Claiming is race-condition-safe via Redis `SET NX EX` — only one worker can hold a job's lock at a time. Workers send heartbeats to Redis on a configurable interval; any worker can detect and reclaim jobs owned by dead workers (no single point of failure for recovery).
+Any number of worker processes can run concurrently. Claiming is race-condition-safe via Redis `SET NX EX` - only one worker can hold a job's lock at a time. Workers send heartbeats to Redis on a configurable interval; any worker can detect and reclaim jobs owned by dead workers (no single point of failure for recovery).
 
 ### Chaos Engineering
 Three chaos primitives, all triggerable via the Mission Control UI or REST API:
-- **Kill worker** — sends a kill flag the worker checks on its next poll cycle
-- **Partition worker** — suppresses heartbeats for a configurable duration, simulating a network partition
-- **Inject failure** — arms a one-shot flag on a specific job; the next worker to execute it will fail it, exercising the retry/backoff path
+- **Kill worker** - sends a kill flag the worker checks on its next poll cycle
+- **Partition worker** - suppresses heartbeats for a configurable duration, simulating a network partition
+- **Inject failure** - arms a one-shot flag on a specific job; the next worker to execute it will fail it, exercising the retry/backoff path
 
 ### Event Sourcing
-Every state transition is recorded as an immutable event before the read model is updated. The `events` table is the source of truth — the `jobs` and `workers` tables are projections. The `replay_events(up_to=datetime)` function can reconstruct the exact system state at any past moment purely from the event log, which powers the time-travel debugger.
+Every state transition is recorded as an immutable event before the read model is updated. The `events` table is the source of truth - the `jobs` and `workers` tables are projections. The `replay_events(up_to=datetime)` function can reconstruct the exact system state at any past moment purely from the event log, which powers the time-travel debugger.
 
 A replay equivalence test suite proves correctness: run a live scenario, then replay from the event log and assert the reconstructed state is byte-for-byte identical to what live mutation produced.
 
 ### Time-Travel Debugger
-The Mission Control UI includes a timeline scrubber. Dragging it backwards calls `GET /replay?up_to=<timestamp>` and reconstructs the orbital DAG at that moment — showing which jobs were running, which had failed, which workers were alive. Scrubbing forward through a chaos event lets you watch the system's resilience response unfold step by step.
+The Mission Control UI includes a timeline scrubber. Dragging it backwards calls `GET /replay?up_to=<timestamp>` and reconstructs the orbital DAG at that moment - showing which jobs were running, which had failed, which workers were alive. Scrubbing forward through a chaos event lets you watch the system's resilience response unfold step by step.
 
 ---
 
@@ -142,11 +142,11 @@ python -m pytest tests/ -v
 
 ## Design Decisions
 
-**Why event sourcing?** The retry/orphan/dead-letter state machine is complex enough that bugs in state transitions are hard to detect after the fact. With an immutable event log, every transition is auditable, replayable, and testable in isolation via the projector's pure functions — no mocks, no in-memory fakes, just real events against real Postgres.
+**Why event sourcing?** The retry/orphan/dead-letter state machine is complex enough that bugs in state transitions are hard to detect after the fact. With an immutable event log, every transition is auditable, replayable, and testable in isolation via the projector's pure functions - no mocks, no in-memory fakes, just real events against real Postgres.
 
-**Why Redis for locks instead of Postgres advisory locks?** Heartbeat TTLs and claim locks need to expire automatically when a worker dies — Redis TTL semantics are a natural fit. Postgres advisory locks don't expire on their own and require the connection to stay alive, which is fragile in an async multi-worker setup.
+**Why Redis for locks instead of Postgres advisory locks?** Heartbeat TTLs and claim locks need to expire automatically when a worker dies - Redis TTL semantics are a natural fit. Postgres advisory locks don't expire on their own and require the connection to stay alive, which is fragile in an async multi-worker setup.
 
-**Why not Celery/Dramatiq/etc?** Building from scratch was the point — understanding what a task queue actually needs to solve (distributed locking, DAG resolution, failure detection, idempotency) rather than treating it as a solved problem.
+**Why not Celery/Dramatiq/etc?** Building from scratch was the point - understanding what a task queue actually needs to solve (distributed locking, DAG resolution, failure detection, idempotency) rather than treating it as a solved problem.
 
 ---
 
