@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Chronos Lambda burst worker
+
+# Deploy with:
+#   sam build
+#   sam deploy --guided
+#
+# Prerequisites:
+#   - RDS Postgres in a VPC (same region)
+#   - ElastiCache Redis in the same VPC
+#   - Lambda must be in the same VPC to reach both
+#   - DATABASE_URL and REDIS_URL stored in SSM Parameter Store
+
+Parameters:
+  DatabaseUrl:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /chronos/database-url
+  RedisUrl:
+    Type: AWS::SSM::Parameter::Value<String>
+    Default: /chronos/redis-url
+  VpcSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Private subnets where RDS and ElastiCache live
+  VpcSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group allowing access to RDS (5432) and Redis (6379)
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 180          # max job execution time + overhead
+    MemorySize: 512
+    Environment:
+      Variables:
+        DATABASE_URL: !Ref DatabaseUrl
+        REDIS_URL: !Ref RedisUrl
+    VpcConfig:
+      SubnetIds: !Ref VpcSubnetIds
+      SecurityGroupIds:
+        - !Ref VpcSecurityGroupId
+
+Resources:
+
+  ChronosWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: chronos-burst-worker
+      Handler: handler.handler
+      CodeUri: ../
+      # SAM builds from the repo root so api/ is on PYTHONPATH
+      Description: >
+        Chronos burst worker — claims and executes one job per invocation.
+        Triggered on a schedule for steady-state burst capacity, or
+        on-demand via the invoke endpoint for queue-depth-based scaling.
+      Events:
+        ScheduledBurst:
+          Type: Schedule
+          Properties:
+            Schedule: rate(30 seconds)
+            Description: Poll for work every 30 seconds
+            Enabled: true
+        OnDemandInvoke:
+          Type: Api
+          Properties:
+            Path: /workers/invoke
+            Method: post
+      Policies:
+        - AWSLambdaVPCAccessExecutionRole
+        - SSMParameterReadPolicy:
+            ParameterName: /chronos/*
+
+  # Scale up invocation rate when queue depth is high
+  # (requires a CloudWatch metric for pending job count — see README)
+  ScaleUpAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: chronos-queue-depth-high
+      AlarmDescription: >
+        Trigger more frequent Lambda invocations when pending jobs > 10
+      Namespace: Chronos
+      MetricName: PendingJobCount
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold

@@ -1,0 +1,60 @@
+:root {
+  /* base */
+  --bg-void: #0a0a12;
+  --bg-panel: #11111d;
+  --border-panel: #232238;
+  --border-faint: #1b1b2c;
+
+  /* text */
+  --text-primary: #f4f2ff;
+  --text-secondary: #c4c2d6;
+  --text-muted: #8d8aa8;
+  --text-dim: #6b6884;
+  --text-faint: #4f4d6e;
+
+  /* signal colors */
+  --signal-running: #ff7a59;
+  --signal-running-glow: rgba(255, 122, 89, 0.5);
+  --signal-running-dim: rgba(255, 122, 89, 0.12);
+
+  --signal-idle: #5e7ce2;
+  --signal-idle-glow: rgba(94, 124, 226, 0.5);
+  --signal-idle-dim: rgba(94, 124, 226, 0.12);
+
+  --signal-danger: #e2495e;
+  --signal-danger-glow: rgba(226, 73, 94, 0.5);
+  --signal-danger-dim: rgba(226, 73, 94, 0.12);
+
+  --signal-pending: #2c2b42;
+  --signal-pending-border: #44425f;
+
+  /* orbit rings */
+  --orbit-ring-1: rgba(94, 124, 226, 0.10);
+  --orbit-ring-2: rgba(94, 124, 226, 0.07);
+  --orbit-ring-3: rgba(94, 124, 226, 0.04);
+
+  /* fonts */
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Space Grotesk', sans-serif;
+
+  /* spacing */
+  --radius: 4px;
+  --gap: 10px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg-void);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  background-image: radial-gradient(circle at 50% 40%, rgba(255, 122, 89, 0.04), transparent 55%);
+}
